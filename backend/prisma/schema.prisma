@@ -90,16 +90,25 @@ model Transaction{
   tax         Int 
   customerName  String 
   paymentMethod PaymentMethod
+  status      statusTransaction @default(WAITING_FOR_PAYMENT)
 
   cashierId   String 
   users       User            @relation(fields: [cashierId], references: [id])
   transactionDetails  TransactionDetail[]
 
+  expiredAt   DateTime          @default(now())
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   deletedAt   DateTime?
 
   @@map("transactions")
+}
+
+enum statusTransaction {
+  WAITING_FOR_PAYMENT
+  PAID
+  CANCELLED
+  EXPIRED
 }
 
 enum PaymentMethod{

@@ -1,15 +1,19 @@
-import { Router } from "express";
-import { menusController } from "../controllers/menus.controller";
-import { uploader } from "../middleware/uploader.middlewere";
+import { Router } from 'express';
+import {
+  getAllProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} from '../controllers/menus.controller';
+import { authenticate, requireAdmin } from '../middleware/auth.middleware';
 
-const menusRoute = Router()
+const menusRoute = Router();
 
-menusRoute.get('/', menusController.getAll) ;
-menusRoute.get ('/:id', menusController.getById)
-menusRoute.post('/',
-    uploader('src/uploads','IMG_MENU',['jpg', 'png'], 'memory').array('menuImages',3),  menusController.create)
-menusRoute.put('/:id',
-    uploader('src/uploads','IMG_MENU',['jpg', 'png'], 'memory').array('menuImages',3), menusController.update)
-menusRoute.delete('/:id', menusController.delete)
+menusRoute.get('/', authenticate, getAllProducts);
+menusRoute.get('/:id', authenticate, getProductById);
+menusRoute.post('/', authenticate, requireAdmin, createProduct);
+menusRoute.patch('/:id', authenticate, requireAdmin, updateProduct);
+menusRoute.delete('/:id', authenticate, requireAdmin, deleteProduct);
 
-export default menusRoute
+export default menusRoute;

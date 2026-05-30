@@ -1,37 +1,39 @@
-import { FiSearch, FiBell, FiPlay } from 'react-icons/fi';
+'use client';
+import { FiBell } from 'react-icons/fi';
+import { usePathname } from 'next/navigation';
+
+const pageTitles: Record<string, string> = {
+  '/dashboard': 'Ringkasan Dashboard',
+  '/dashboard/menus-management': 'Manajemen Produk',
+  '/dashboard/categories': 'Manajemen Kategori',
+  '/dashboard/transactions': 'Data Transaksi',
+  '/dashboard/users': 'Manajemen Pengguna',
+  '/dashboard/reports': 'Laporan & Analitik',
+};
 
 export default function DashboardHeader() {
+  const pathname = usePathname();
+  const title = pageTitles[pathname] ?? 'Dashboard';
+
   return (
     <header className='flex h-16 items-center justify-between border-b border-gray-100 bg-white px-6'>
-      {/* Left */}
-      <h1 className='text-lg font-semibold text-gray-800'>
-        Dashboard Overview
-      </h1>
-
-      {/* Right */}
-      <div className='flex items-center gap-4'>
-        {/* Search */}
-        <div className='relative hidden md:block'>
-          <FiSearch className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400' />
-          <input
-            type='text'
-            placeholder='Search data...'
-            className='rounded-lg bg-gray-100 py-2 pl-10 pr-4 text-sm text-gray-700 placeholder:text-gray-400 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500'
-          />
-        </div>
-
-        {/* Notification */}
-        <button className='relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700'>
+      <div>
+        <h1 className='text-base font-bold text-gray-800'>{title}</h1>
+        <p className='text-xs text-gray-400'>Toko Besi Rejeki Barokah — Jombang</p>
+      </div>
+      <div className='flex items-center gap-3'>
+        <button className='relative rounded-xl p-2 text-gray-500 hover:bg-gray-100 transition'>
           <FiBell className='text-xl' />
           <span className='absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500' />
         </button>
-
-        {/* Start Shift */}
-        <button className='flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700'>
-          <FiPlay className='text-base' />
-          Start Shift
-        </button>
+        <div
+          className='flex h-9 w-9 items-center justify-center rounded-xl font-bold text-sm text-[#1e3c72]'
+          style={{ background: '#FFD700' }}
+        >
+          RB
+        </div>
       </div>
     </header>
   );
 }
+

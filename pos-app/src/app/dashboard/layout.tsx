@@ -7,15 +7,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className='grid grid-cols-12'>
-      <div className='col-span-3'>
+    <div className='flex min-h-screen'>
+      <div className='sticky top-0 h-screen w-64 flex-shrink-0'>
         <SideBar />
       </div>
-      <div className='col-span-9'>
+      <div className='flex flex-1 flex-col overflow-hidden'>
         <DashboardHeader />
-
-        <div className='p-10'>{children}</div>
+        <main className='flex-1 overflow-y-auto bg-gray-50 p-6'>
+          {children}
+        </main>
       </div>
     </div>
   );
 }
+

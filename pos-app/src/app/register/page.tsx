@@ -1,250 +1,211 @@
-
 'use client';
 
 import { useState } from 'react';
 import { HiOutlineEye, HiOutlineEyeOff } from 'react-icons/hi';
-import axios, { AxiosError } from 'axios';
-import { registerSchema, RegisterFormData } from '@/validators/auth.register.validator';
-import { ZodError } from 'zod';
+import { useFormik } from 'formik';
+import * as Yup from 'yup';
+import axiosInstance from '@/utils/axiosInstance';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
-const emptyForm: RegisterFormData = {
-  firstName: '',
-  lastName: '',
-  email: '',
-  password: '',
-  role: 'CASHIER',
-};
+const registerSchema = Yup.object().shape({
+  firstName: Yup.string().min(2, 'Minimal 2 karakter').max(25).required('Nama depan wajib diisi'),
+  lastName: Yup.string().min(2, 'Minimal 2 karakter').max(25).required('Nama belakang wajib diisi'),
+  email: Yup.string().email('Format email tidak valid').required('Email wajib diisi'),
+  password: Yup.string().min(6, 'Password minimal 6 karakter').required('Password wajib diisi'),
+  role: Yup.string().oneOf(['SUPER_ADMIN', 'CASHIER']).required('Role wajib dipilih'),
+});
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState<RegisterFormData>(emptyForm);
-  const [errors, setErrors] = useState<Partial<Record<keyof RegisterFormData, string>>>({});
-  const [serverError, setServerError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useRouter();
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: '' }));
-    setServerError('');
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setServerError('');
-    setSuccessMessage('');
-
-    // Zod validation
-    const result = registerSchema.safeParse(form);
-    if (!result.success) {
-      const fieldErrors: Partial<Record<keyof RegisterFormData, string>> = {};
-      result.error.issues.forEach((err) => {
-        const field = err.path[0] as keyof RegisterFormData;
-        if (!fieldErrors[field]) fieldErrors[field] = err.message;
-      });
-      setErrors(fieldErrors);
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/users/register`,
-        result.data,
-        {
-          withCredentials: true,
-        },
-      );
-      setSuccessMessage('User registered successfully!');
-      setForm(emptyForm);
-    } catch (err) {
-      const error = err as AxiosError<{ massage?: string; message?: string }>;
-      setServerError(
-        error.response?.data?.massage ||
-          error.response?.data?.message ||
-          'Registration failed. Please try again.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }
+  const formik = useFormik({
+    initialValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      password: '',
+      role: 'CASHIER',
+    },
+    validationSchema: registerSchema,
+    onSubmit: async (values) => {
+      try {
+        setLoading(true);
+        setErrorMsg('');
+        await axiosInstance.post('/auth/register', values);
+        setSuccessMsg('Akun berhasil dibuat! Mengarahkan ke halaman login...');
+        setTimeout(() => navigate.push('/login'), 1500);
+      } catch (error: any) {
+        setErrorMsg(error?.response?.data?.massage || 'Registrasi gagal. Coba lagi.');
+      } finally {
+        setLoading(false);
+      }
+    },
+  });
 
   return (
-    <div className='min-h-screen bg-gray-100 flex items-center justify-center px-4'>
-      <div className='w-full max-w-md rounded-2xl bg-white shadow-xl p-8'>
-        {/* Logo */}
-        <div className='flex flex-col items-center mb-6'>
-          <div className='flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold'>
-            S
+    <div className='min-h-screen flex'>
+      {/* Left Panel - Branding */}
+      <div
+        className='hidden lg:flex lg:w-1/2 flex-col items-center justify-center p-12 text-white'
+        style={{ background: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)' }}
+      >
+        <div className='max-w-md text-center'>
+          <div className='flex h-20 w-20 mx-auto mb-6 items-center justify-center rounded-2xl bg-yellow-400 shadow-lg'>
+            <span className='text-4xl font-black text-[#1e3c72]'>RB</span>
           </div>
-          <h1 className='text-xl font-semibold text-gray-900'>SkyPOS</h1>
-          <p className='text-sm text-gray-500'>Point of Sale Management</p>
+          <h1 className='text-3xl font-bold mb-2'>Toko Besi Rejeki Barokah</h1>
+          <p className='text-blue-200 text-sm mb-8'>Daftarkan akun admin atau kasir baru</p>
+          <div className='space-y-3 text-left text-sm text-blue-100'>
+            <div className='flex items-center gap-3 bg-white/10 rounded-xl px-4 py-3'>
+              <span className='text-yellow-400 text-lg'>🔑</span>
+              <span>Akun <strong>Super Admin</strong>: akses penuh ke semua fitur</span>
+            </div>
+            <div className='flex items-center gap-3 bg-white/10 rounded-xl px-4 py-3'>
+              <span className='text-yellow-400 text-lg'>🧾</span>
+              <span>Akun <strong>Kasir</strong>: akses transaksi & penjualan</span>
+            </div>
+          </div>
         </div>
+      </div>
 
-        {/* Title */}
-        <h2 className='mb-6 text-center text-lg font-semibold text-gray-800'>
-          Create your account
-        </h2>
-
-        {serverError && (
-          <div className='mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600'>
-            {serverError}
-          </div>
-        )}
-
-        {successMessage && (
-          <div className='mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-600'>
-            {successMessage}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate>
-          {/* First Name & Last Name */}
-          <div className='mb-4 flex gap-3'>
-            <div className='flex-1'>
-              <label className='mb-1 block text-sm font-medium text-gray-700'>
-                First Name
-              </label>
-              <input
-                type='text'
-                name='firstName'
-                value={form.firstName}
-                onChange={handleChange}
-                placeholder='John'
-                className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none focus:ring-1 ${
-                  errors.firstName
-                    ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
-                }`}
-              />
-              {errors.firstName && (
-                <p className='mt-1 text-xs text-red-500'>{errors.firstName}</p>
-              )}
+      {/* Right Panel - Form */}
+      <div className='flex w-full lg:w-1/2 items-center justify-center bg-gray-50 px-6 py-12'>
+        <div className='w-full max-w-md'>
+          {/* Mobile Logo */}
+          <div className='flex flex-col items-center mb-8 lg:hidden'>
+            <div className='flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-400 shadow mb-3'>
+              <span className='text-2xl font-black text-[#1e3c72]'>RB</span>
             </div>
-            <div className='flex-1'>
-              <label className='mb-1 block text-sm font-medium text-gray-700'>
-                Last Name
-              </label>
-              <input
-                type='text'
-                name='lastName'
-                value={form.lastName}
-                onChange={handleChange}
-                placeholder='Doe'
-                className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none focus:ring-1 ${
-                  errors.lastName
-                    ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
-                }`}
-              />
-              {errors.lastName && (
-                <p className='mt-1 text-xs text-red-500'>{errors.lastName}</p>
-              )}
+            <h1 className='text-lg font-bold text-[#1e3c72]'>Toko Besi Rejeki Barokah</h1>
+          </div>
+
+          <h2 className='mb-1 text-2xl font-bold text-gray-900'>Buat Akun Baru</h2>
+          <p className='mb-8 text-sm text-gray-500'>Isi data di bawah untuk mendaftarkan akun</p>
+
+          {errorMsg && (
+            <div className='mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700'>
+              {errorMsg}
             </div>
-          </div>
+          )}
+          {successMsg && (
+            <div className='mb-4 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700'>
+              {successMsg}
+            </div>
+          )}
 
-          {/* Email */}
-          <div className='mb-4'>
-            <label className='mb-1 block text-sm font-medium text-gray-700'>
-              Email Address
-            </label>
-            <input
-              type='email'
-              name='email'
-              value={form.email}
-              onChange={handleChange}
-              placeholder='name@company.com'
-              className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none focus:ring-1 ${
-                errors.email
-                  ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
-                  : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
-              }`}
-            />
-            {errors.email && (
-              <p className='mt-1 text-xs text-red-500'>{errors.email}</p>
-            )}
-          </div>
-
-          {/* Password */}
-          <div className='mb-4'>
-            <label className='mb-1 block text-sm font-medium text-gray-700'>
-              Password
-            </label>
-            <div className='relative'>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name='password'
-                value={form.password}
-                onChange={handleChange}
-                placeholder='Enter your password'
-                className={`w-full rounded-lg border px-4 py-2.5 pr-10 text-sm focus:outline-none focus:ring-1 ${
-                  errors.password
-                    ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
-                }`}
-              />
-              <button
-                type='button'
-                onClick={() => setShowPassword(!showPassword)}
-                className='absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600'
-              >
-                {showPassword ? (
-                  <HiOutlineEyeOff className='h-5 w-5' />
-                ) : (
-                  <HiOutlineEye className='h-5 w-5' />
+          <form onSubmit={formik.handleSubmit}>
+            {/* Name row */}
+            <div className='mb-4 grid grid-cols-2 gap-3'>
+              <div>
+                <label className='mb-1.5 block text-sm font-medium text-gray-700'>Nama Depan</label>
+                <input
+                  type='text'
+                  name='firstName'
+                  onChange={formik.handleChange}
+                  value={formik.values.firstName}
+                  placeholder='Budi'
+                  className='w-full rounded-xl border border-gray-300 px-4 py-3 text-sm transition focus:border-[#2a5298] focus:outline-none focus:ring-2 focus:ring-[#2a5298]/20'
+                />
+                {formik.errors.firstName && (
+                  <p className='mt-1 text-xs text-red-500'>{formik.errors.firstName}</p>
                 )}
-              </button>
+              </div>
+              <div>
+                <label className='mb-1.5 block text-sm font-medium text-gray-700'>Nama Belakang</label>
+                <input
+                  type='text'
+                  name='lastName'
+                  onChange={formik.handleChange}
+                  value={formik.values.lastName}
+                  placeholder='Santoso'
+                  className='w-full rounded-xl border border-gray-300 px-4 py-3 text-sm transition focus:border-[#2a5298] focus:outline-none focus:ring-2 focus:ring-[#2a5298]/20'
+                />
+                {formik.errors.lastName && (
+                  <p className='mt-1 text-xs text-red-500'>{formik.errors.lastName}</p>
+                )}
+              </div>
             </div>
-            {errors.password && (
-              <p className='mt-1 text-xs text-red-500'>{errors.password}</p>
-            )}
-          </div>
 
-          {/* Role */}
-          <div className='mb-6'>
-            <label className='mb-1 block text-sm font-medium text-gray-700'>
-              Role
-            </label>
-            <select
-              name='role'
-              value={form.role}
-              onChange={handleChange}
-              className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-1 ${
-                errors.role
-                  ? 'border-red-400 focus:border-red-400 focus:ring-red-400'
-                  : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
-              }`}
+            {/* Email */}
+            <div className='mb-4'>
+              <label className='mb-1.5 block text-sm font-medium text-gray-700'>Email</label>
+              <input
+                type='email'
+                name='email'
+                onChange={formik.handleChange}
+                value={formik.values.email}
+                placeholder='budi@rejekibarokah.com'
+                className='w-full rounded-xl border border-gray-300 px-4 py-3 text-sm transition focus:border-[#2a5298] focus:outline-none focus:ring-2 focus:ring-[#2a5298]/20'
+              />
+              {formik.errors.email && (
+                <p className='mt-1 text-xs text-red-500'>{formik.errors.email}</p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div className='mb-4'>
+              <label className='mb-1.5 block text-sm font-medium text-gray-700'>Password</label>
+              <div className='relative'>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name='password'
+                  onChange={formik.handleChange}
+                  value={formik.values.password}
+                  placeholder='Minimal 6 karakter'
+                  className='w-full rounded-xl border border-gray-300 px-4 py-3 pr-11 text-sm transition focus:border-[#2a5298] focus:outline-none focus:ring-2 focus:ring-[#2a5298]/20'
+                />
+                <button
+                  type='button'
+                  onClick={() => setShowPassword(!showPassword)}
+                  className='absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600'
+                >
+                  {showPassword ? <HiOutlineEyeOff className='h-5 w-5' /> : <HiOutlineEye className='h-5 w-5' />}
+                </button>
+              </div>
+              {formik.errors.password && (
+                <p className='mt-1 text-xs text-red-500'>{formik.errors.password}</p>
+              )}
+            </div>
+
+            {/* Role */}
+            <div className='mb-6'>
+              <label className='mb-1.5 block text-sm font-medium text-gray-700'>Role</label>
+              <select
+                name='role'
+                onChange={formik.handleChange}
+                value={formik.values.role}
+                className='w-full rounded-xl border border-gray-300 px-4 py-3 text-sm transition focus:border-[#2a5298] focus:outline-none focus:ring-2 focus:ring-[#2a5298]/20 bg-white'
+              >
+                <option value='CASHIER'>Kasir</option>
+                <option value='SUPER_ADMIN'>Super Admin</option>
+              </select>
+            </div>
+
+            <button
+              type='submit'
+              disabled={loading}
+              className='w-full rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-60'
+              style={{ background: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)' }}
             >
-              <option value='CASHIER'>Cashier</option>
-              <option value='SUPER_ADMIN'>Super Admin</option>
-            </select>
-            {errors.role && (
-              <p className='mt-1 text-xs text-red-500'>{errors.role}</p>
-            )}
-          </div>
+              {loading ? 'Memproses...' : 'Daftar Sekarang →'}
+            </button>
+          </form>
 
-          {/* Button */}
-          <button
-            type='submit'
-            disabled={isLoading}
-            className='mb-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed'
-          >
-            {isLoading ? 'Registering...' : 'Register →'}
-          </button>
-        </form>
+          <p className='mt-6 text-center text-sm text-gray-500'>
+            Sudah punya akun?{' '}
+            <Link href='/login' className='font-medium text-[#2a5298] hover:underline'>
+              Masuk di sini
+            </Link>
+          </p>
 
-        {/* Footer */}
-        <div className='flex items-center justify-between text-xs text-gray-400'>
-          <span>SkyPOS Enterprise v2.4.1</span>
-          <div className='flex gap-4'>
-            <a href='#' className='hover:text-gray-600'>
-              Support
-            </a>
-            <a href='#' className='hover:text-gray-600'>
-              Privacy
-            </a>
-          </div>
+          <p className='mt-8 text-center text-xs text-gray-400'>
+            © 2025 Toko Besi Rejeki Barokah — Jombang
+          </p>
         </div>
       </div>
     </div>

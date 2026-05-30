@@ -1,139 +1,82 @@
-import { Product } from "@prisma/client";
-import prisma from "../configs/pool-connection.config";
-import { cloudinaryUpload } from "../utils/cloudinary.utils";
+import prisma from '../configs/pool-connection.config';
+import { AppError } from '../utils/app-error.utils';
 
-export const menusService = {
-    async getAll(){
-        return await prisma.product.findMany({
-            where: { deletedAt: null },
-            select : {
-                id : true,
-                name: true,
-                price: true,
-                isAvailable: true,
-                categories: {
-                    select: { name: true }
-                },
-                productImages: {
-                    select: { id: true, url: true }
-                }
-            }
-        })
+export async function getAllProductsService(categoryId?: string, search?: string) {
+  return prisma.product.findMany({
+    where: {
+      deletedAt: null,
+      ...(categoryId ? { categoryId } : {}),
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
     },
-
-    async getById (id : string){
-        return await prisma.product.findUnique({
-            where : {id, deletedAt: null} ,
-            select : {
-                id : true,
-                name : true,
-                price : true, 
-                categoryId : true,
-                
-
-            }
-
-        })
+    include: {
+      categories: { select: { id: true, name: true } },
+      productImages: { select: { id: true, url: true } },
     },
-    async create(
-        files: Express.Multer.File[],
-        {name, price, categoryId}: Pick <Product, 'name' | 'price' | 'categoryId'>
-    ){
-       await prisma.$transaction(async(tx)=> {
-            const createdProduct = await tx.product.create({
-                data: {
-                    name,
-                    price,
-                    categoryId
-                }
-            })
+    orderBy: { createdAt: 'desc' },
+  });
+}
 
-            // IF USING LOCAL STORAGE
-            // const productImagesData = files.map((file: Express.Multer.File)=>{
-            //     return {url: file?.filename, productId: createdProduct?.id}
-            // })
-
-            
-
-            // IF USING CLAUDINARY
-
-            const cloudinaryUploaded = await files?.map(
-                async(file: Express.Multer.File)=>{
-                const {secureUrl} = await cloudinaryUpload(file?.buffer)
-                return {url : secureUrl, productId : createdProduct?.id}
-                
-            })
-
-            const productImageData = await Promise.all(cloudinaryUploaded)
-            console.log(productImageData)
-
-            await tx.productImage.createMany({
-                data: productImageData,
-            })
-
-       })
+export async function getProductByIdService(id: string) {
+  const product = await prisma.product.findFirst({
+    where: { id, deletedAt: null },
+    include: {
+      categories: { select: { id: true, name: true } },
+      productImages: { select: { id: true, url: true } },
     },
-    async update(
-        id: string ,
-        files : Express.Multer.File[] , 
-        {name, price, categoryId} : Pick<Product, 'name' | 'price' | 'categoryId' >){
-        
-        console.log(files)
-        
-        return await prisma.$transaction(async(tx)=>{
-            
+  });
+  if (!product) throw AppError('Produk tidak ditemukan', 404);
+  return product;
+}
 
-            await tx.product.update({
-                where : {id},
-                data : {name, price, categoryId}
-            })
-            
+export async function createProductService(data: {
+  name: string;
+  price: number;
+  categoryId: string;
+  imageUrl?: string;
+}) {
+  const category = await prisma.category.findFirst({ where: { id: data.categoryId, deletedAt: null } });
+  if (!category) throw AppError('Kategori tidak ditemukan', 404);
 
-            const cloudinaryUploaded = files.map(async(file : Express.Multer.File)=>{
-                    const {secureUrl} = await cloudinaryUpload(file.buffer)
-                    return {url : secureUrl , productId : id}
-                })
-
-
-                const productImageData = await Promise.all(cloudinaryUploaded)
-                
-                console.log(productImageData)
-            
-            
-            tx.productImage.updateMany({
-                data : productImageData , 
-                where : {
-                        id
-                    }
-                 })
-
-            
-        })
-
+  return prisma.product.create({
+    data: {
+      name: data.name,
+      price: data.price,
+      categoryId: data.categoryId,
+      isAvailable: true,
+      ...(data.imageUrl
+        ? { productImages: { create: { url: data.imageUrl } } }
+        : {}),
     },
+    include: {
+      categories: { select: { id: true, name: true } },
+      productImages: { select: { id: true, url: true } },
+    },
+  });
+}
 
-    async delete (id : string){
+export async function updateProductService(
+  id: string,
+  data: Partial<{ name: string; price: number; categoryId: string; isAvailable: boolean }>,
+) {
+  const product = await prisma.product.findFirst({ where: { id, deletedAt: null } });
+  if (!product) throw AppError('Produk tidak ditemukan', 404);
 
-        return await prisma.$transaction(async(tx)=> {
+  return prisma.product.update({
+    where: { id },
+    data,
+    include: {
+      categories: { select: { id: true, name: true } },
+      productImages: { select: { id: true, url: true } },
+    },
+  });
+}
 
-            await tx.productImage.updateMany({
-                where : {productId : id},
-                data : {deletedAt: new Date()}
-            }),
+export async function deleteProductService(id: string) {
+  const product = await prisma.product.findFirst({ where: { id, deletedAt: null } });
+  if (!product) throw AppError('Produk tidak ditemukan', 404);
 
-
-            await tx.product.update({
-                where : {id} ,
-                data : {deletedAt: new Date()},
-                select : {
-                    id : true,
-                    name : true,
-                    price : true,
-                    categoryId : true,
-                }
-            })
-        })
-
-    } 
-
+  await prisma.product.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
 }

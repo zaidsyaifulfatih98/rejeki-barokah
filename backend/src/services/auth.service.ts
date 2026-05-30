@@ -1,79 +1,63 @@
-import { PrismaClient, Role, User } from "@prisma/client"
-import bcrypt from 'bcrypt'
-import { AppError } from "../utils/app-error.utils";
-import { createToken } from "../utils/jwt.utils";
-import transporter from "../configs/nodemailer.config";
-import fs from 'fs'
-import path from 'path'
-import Handlebars from "handlebars";
-import { JWT_TOKEN_SECRET_KEY } from "../configs/dotenv.config";
-import { mailService } from "./mail.service";
-const prisma = new PrismaClient()
+import prisma from '../configs/pool-connection.config';
+import bcrypt from 'bcrypt';
+import { AppError } from '../utils/app-error.utils';
+import { createToken } from '../utils/jwt.utils';
+import { JWT_TOKEN_SECRET_KEY } from '../configs/dotenv.config';
 
-const saltRound = 10;
-export const authService = {
-    async register({
-        firstName,
-        lastName,
-        email,
-        password,
-        role
-    }: Pick<User, 'firstName' | 'lastName' | 'email' | 'password' | 'role'>): Promise<void> {
-        const findUserByEmail = await prisma.user.findFirst({
-            where: { email }
-        });
-        if(findUserByEmail) throw AppError("Email is already Registered", 422);
+export async function loginService(email: string, password: string) {
+  const user = await prisma.user.findFirst({ where: { email, deletedAt: null } });
+  if (!user) throw AppError('Email atau password salah', 401);
 
-        const hashedPassword = await bcrypt.hash(password, saltRound)
+  const isValid = await bcrypt.compare(password, user.password);
+  if (!isValid) throw AppError('Email atau password salah', 401);
 
+  const token = createToken(
+    { id: user.id, role: user.role },
+    JWT_TOKEN_SECRET_KEY as string,
+    { expiresIn: '1d' },
+  );
 
-        
-        await prisma.user.create({
-            data: {
-                firstName,
-                lastName,
-                email,
-                password :hashedPassword,
-                role,
-            }
-        })
+  return {
+    token,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    role: user.role,
+  };
+}
 
-        await mailService?.sendMail(
-            'reset-password.html',
-            {firstName,lastName},
-            email,
-            'Welcome New Employee'
-        )
+export async function registerService(
+  firstName: string,
+  lastName: string,
+  email: string,
+  password: string,
+  role: 'SUPER_ADMIN' | 'CASHIER',
+) {
+  const existing = await prisma.user.findFirst({ where: { email } });
+  if (existing) throw AppError('Email sudah terdaftar', 409);
 
-        
+  const hashed = await bcrypt.hash(password, 10);
 
-        
-    },
-    async login({email, password}: Pick<User,'email' |'password'>){
-        const findUserByEmail = await prisma.user.findFirst({
-            where:{
-                email
-            }
-        });
+  const user = await prisma.user.create({
+    data: { firstName, lastName, email, password: hashed, role },
+    select: { id: true, firstName: true, lastName: true, email: true, role: true },
+  });
 
-        if (!findUserByEmail) throw AppError('invalid credential account', 401)
+  return user;
+}
 
-        const isPasswordMatched = await bcrypt.compare(password, findUserByEmail?.password)
-        
-        if(!isPasswordMatched) throw AppError(' Invalid Credential account', 401)
+export async function getProfileService(id: string) {
+  const user = await prisma.user.findFirst({
+    where: { id, deletedAt: null },
+    select: { id: true, firstName: true, lastName: true, email: true, role: true, createdAt: true },
+  });
+  if (!user) throw AppError('User tidak ditemukan', 404);
+  return user;
+}
 
-        const token = createToken({userId: findUserByEmail?.id, role: findUserByEmail.role},
-            JWT_TOKEN_SECRET_KEY!,
-            {expiresIn: '1d'}
-        )
-
-       
-
-        return {
-            firstName: findUserByEmail.firstName,
-            lastName: findUserByEmail.lastName,
-            token,
-            role: findUserByEmail?.role
-        }
-    }
+export async function getAllUsersService() {
+  return prisma.user.findMany({
+    where: { deletedAt: null },
+    select: { id: true, firstName: true, lastName: true, email: true, role: true, createdAt: true },
+    orderBy: { createdAt: 'desc' },
+  });
 }
