@@ -468,7 +468,7 @@ export default function LandingPage() {
                       </svg>
                     ),
                     label: 'Jam Operasional',
-                    value: 'Senin - Minggu: 07.00 - 16.00 WIB',
+                    value: 'Senin - Sabtu: 07.00 - 16.00 WIB',
                     href: undefined as string | undefined,
                   },
                 ].map((item) => (
@@ -589,7 +589,7 @@ export default function LandingPage() {
                   <svg style={{ color: '#FFD700' }} className='w-4 h-4 shrink-0' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
                     <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' />
                   </svg>
-                  <span>Senin - Minggu, 07.00 - 16.00 WIB</span>
+                  <span>Senin - Sabtu, 07.00 - 16.00 WIB</span>
                 </li>
               </ul>
             </div>
